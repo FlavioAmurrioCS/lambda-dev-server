@@ -7,14 +7,15 @@ import socket
 import subprocess
 import sys
 import time
+from importlib.metadata import version
 from typing import TYPE_CHECKING
+
+import pytest
 
 from lambda_dev_server import __main__ as cli
 
 if TYPE_CHECKING:
     from pathlib import Path
-
-    import pytest
 
 HANDLER = """\
 def handler(event, context):
@@ -73,6 +74,13 @@ def test_uvicorn_serves_the_handler(tmp_path: Path) -> None:
     finally:
         _stop(process)
     assert not [x for x in os.listdir(tmp_path) if x.startswith("__TEMP_LAMBDA")]
+
+
+def test_version(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as error:
+        cli.main(["--version"])
+    assert error.value.code == 0
+    assert capsys.readouterr().out.strip().endswith(f" {version('lambda-dev-server')}")
 
 
 def test_main_falls_back_to_wsgiref(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
