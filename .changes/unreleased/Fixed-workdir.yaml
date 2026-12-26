@@ -1,6 +1,0 @@
----
-kind: Fixed
-body: >-
-  `--workdir` works with `uvicorn` installed, and hot reloading watches that folder.
-  The server did not start before.
-time: 2026-12-26T07:00:00.000000Z

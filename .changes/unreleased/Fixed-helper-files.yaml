@@ -1,6 +1,0 @@
----
-kind: Fixed
-body: >-
-  Several servers can run from the same folder. They deleted each other's helper files before.
-  The server no longer writes files to that folder.
-time: 2026-12-26T07:01:00.000000Z

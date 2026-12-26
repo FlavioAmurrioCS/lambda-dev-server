@@ -6,7 +6,7 @@ build-backend = "uv_build"
 
 [project]
 name = "lambda-dev-server"
-version = "0.0.8"
+version = "0.1.0"
 description = "A simple development server for AWS Lambda functions"
 readme = "README.md"
 requires-python = ">=3.11"

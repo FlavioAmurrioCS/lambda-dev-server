@@ -1,4 +1,0 @@
----
-kind: Added
-body: "`lambda-dev-server --version` prints the installed version."
-time: 2026-12-26T06:10:00.000000Z
