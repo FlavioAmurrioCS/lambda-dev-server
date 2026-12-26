@@ -1,5 +1,93 @@
 from __future__ import annotations
 
+import http.client
+import os
+import signal
+import socket
+import subprocess
+import sys
+import time
+from typing import TYPE_CHECKING
 
-def test_main() -> None:
-    assert True
+from lambda_dev_server import __main__ as cli
+
+if TYPE_CHECKING:
+    from pathlib import Path
+
+    import pytest
+
+HANDLER = """\
+def handler(event, context):
+    return {"statusCode": 200, "body": "hola " + event["path"]}
+"""
+
+
+def _free_port() -> int:
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        return int(s.getsockname()[1])
+
+
+def _get(port: int, path: str) -> tuple[int, str]:
+    """Send a request, and retry while the server starts."""
+    deadline = time.monotonic() + 30
+    while True:
+        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+        try:
+            connection.request("GET", path)
+            response = connection.getresponse()
+            return response.status, response.read().decode("utf-8")
+        except (OSError, http.client.HTTPException):
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(0.1)
+        finally:
+            connection.close()
+
+
+def _start(cwd: Path, port: int) -> subprocess.Popen[bytes]:
+    command = ["lambda-dev-server", "app.handler", "--port", str(port)]
+    if sys.platform == "win32":
+        flags = subprocess.CREATE_NEW_PROCESS_GROUP
+        return subprocess.Popen(command, cwd=cwd, creationflags=flags)  # noqa: S603
+    return subprocess.Popen(command, cwd=cwd)  # noqa: S603
+
+
+def _stop(process: subprocess.Popen[bytes]) -> None:
+    if sys.platform == "win32":
+        process.send_signal(signal.CTRL_BREAK_EVENT)
+    else:
+        process.send_signal(signal.SIGINT)
+    try:
+        process.wait(timeout=15)
+    finally:
+        process.kill()
+
+
+def test_uvicorn_serves_the_handler(tmp_path: Path) -> None:
+    tmp_path.joinpath("app.py").write_text(HANDLER, encoding="utf-8")
+    port = _free_port()
+    process = _start(tmp_path, port)
+    try:
+        assert _get(port, "/usuarios") == (200, "hola /usuarios")
+    finally:
+        _stop(process)
+    assert not [x for x in os.listdir(tmp_path) if x.startswith("__TEMP_LAMBDA")]
+
+
+def test_main_falls_back_to_wsgiref(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    calls: list[tuple[str, str, str, int]] = []
+
+    def run_uvicorn(**_kwargs: object) -> None:
+        raise ModuleNotFoundError
+
+    def run_wsgi(*, package: str, module: str, host: str, port: int) -> None:
+        calls.append((package, module, host, port))
+
+    monkeypatch.setattr(sys, "path", list(sys.path))
+    monkeypatch.setattr(cli, "run_uvicorn", run_uvicorn)
+    monkeypatch.setattr(cli, "run_wsgi", run_wsgi)
+    args = ["paquete.app.handler", "--host", "0.0.0.0", "--port", "8080"]  # noqa: S104
+    assert cli.main([*args, "--workdir", str(tmp_path)]) == 0
+    assert calls == [("paquete.app", "handler", "0.0.0.0", 8080)]  # noqa: S104
+    assert sys.path[-1] == os.path.realpath(tmp_path)

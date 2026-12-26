@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from typing import cast
 
 __HELPER_FILE_PREFIX = "__TEMP_LAMBDA_DEV_SERVER_HELPER_DO_NOT_CHECK_INTO_GIT__"
 
@@ -84,10 +85,10 @@ def main(argv: list[str] | tuple[str, ...] | None = None) -> int:
         default="./",
     )
     args = parser.parse_args(argv)
-    package, module = args.handler.rsplit(".", 1)
-    port: int = args.port
-    host: str = args.host
-    sys.path.append(os.path.realpath(args.workdir))
+    package, module = cast("str", args.handler).rsplit(".", 1)
+    port = cast("int", args.port)
+    host = cast("str", args.host)
+    sys.path.append(os.path.realpath(cast("str", args.workdir)))
 
     try:
         run_uvicorn(package=package, module=module, host=host, port=port)

@@ -5,12 +5,12 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from collections.abc import Mapping
     from collections.abc import MutableMapping
+    from typing import NotRequired
+    from typing import Protocol
+    from typing import TypedDict
 
     from _typeshed.wsgi import ErrorStream
     from _typeshed.wsgi import InputStream
-    from typing_extensions import NotRequired
-    from typing_extensions import Protocol
-    from typing_extensions import TypedDict
 
     Environ = TypedDict(
         "Environ",
