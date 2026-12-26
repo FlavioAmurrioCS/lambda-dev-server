@@ -270,7 +270,7 @@ wheels = [
 
 [[package]]
 name = "lambda-dev-server"
-version = "0.0.8"
+version = "0.1.0"
 source = { editable = "." }
 
 [package.optional-dependencies]
