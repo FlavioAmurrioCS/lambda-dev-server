@@ -56,6 +56,7 @@ def _start(cwd: Path, port: int) -> subprocess.Popen[bytes]:
 
 def _stop(process: subprocess.Popen[bytes]) -> None:
     if sys.platform == "win32":
+        # Windows can't send Ctrl+C to a single process group.
         process.send_signal(signal.CTRL_BREAK_EVENT)
     else:
         process.send_signal(signal.SIGINT)
@@ -63,6 +64,10 @@ def _stop(process: subprocess.Popen[bytes]) -> None:
         process.wait(timeout=15)
     finally:
         process.kill()
+
+
+def _helper_files(folder: Path) -> list[str]:
+    return [x for x in os.listdir(folder) if x.startswith("__TEMP_LAMBDA")]
 
 
 def test_uvicorn_serves_the_handler(tmp_path: Path) -> None:
@@ -73,7 +78,9 @@ def test_uvicorn_serves_the_handler(tmp_path: Path) -> None:
         assert _get(port, "/usuarios") == (200, "hola /usuarios")
     finally:
         _stop(process)
-    assert not [x for x in os.listdir(tmp_path) if x.startswith("__TEMP_LAMBDA")]
+    # Ctrl+C deletes the helper file on Windows too, but Ctrl+Break kills the process first.
+    if sys.platform != "win32":
+        assert _helper_files(tmp_path) == []
 
 
 def test_version(capsys: pytest.CaptureFixture[str]) -> None:
