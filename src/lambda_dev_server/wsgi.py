@@ -10,7 +10,7 @@ from typing import NamedTuple
 from lambda_dev_server.simple_server import SimpleServer
 
 if TYPE_CHECKING:
-    from typing import Callable
+    from collections.abc import Callable
 
     from lambda_dev_server._types import LambdaContextLike
     from lambda_dev_server._types import LambdaHttpEvent
@@ -58,7 +58,7 @@ class SimpleLambdaHandler(NamedTuple):
 
         status_code = handler_response["statusCode"]
         body = (handler_response.get("body") or "").encode("utf-8")
-        if handler_response.get("isBase64Encoded"):
+        if bool(handler_response.get("isBase64Encoded")):
             body = base64.b64decode(body)
         if "Content-Encoding" in headers and "gzip" in headers["Content-Encoding"]:
             body = gzip.decompress(body)

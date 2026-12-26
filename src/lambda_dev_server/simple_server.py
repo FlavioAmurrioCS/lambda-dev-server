@@ -4,17 +4,19 @@ import logging
 from http import HTTPStatus
 from typing import TYPE_CHECKING
 from typing import NamedTuple
+from typing import cast
 from urllib.parse import parse_qs
 
 if TYPE_CHECKING:
+    from collections.abc import Callable
     from collections.abc import Iterable
     from collections.abc import MutableMapping
-    from typing import Callable
     from typing import Literal
     from typing import TypedDict
     from wsgiref.simple_server import WSGIServer
 
     from _typeshed.wsgi import StartResponse
+    from _typeshed.wsgi import WSGIApplication
 
     from lambda_dev_server._types import Environ
 
@@ -40,14 +42,14 @@ class SimpleServer(NamedTuple):
     request_handler: Callable[[SimpleRequestEvent], SimpleResponseEvent]
 
     def _extract_headers(self, environ: Environ | dict[str, str]) -> dict[str, str]:
-        headers = {}
+        headers: dict[str, str] = {}
         for key, value in environ.items():
             if key.startswith("HTTP_"):
-                headers[key[5:].replace("_", "-")] = value
+                headers[key[5:].replace("_", "-")] = cast("str", value)
             elif key in ("CONTENT_TYPE", "CONTENT_LENGTH"):
-                headers[key.replace("_", "-")] = value
+                headers[key.replace("_", "-")] = cast("str", value)
         headers.pop("HOST", None)
-        return headers  # type: ignore[return-value]
+        return headers
 
     def get_request_event(self, environ: Environ) -> SimpleRequestEvent:
         headers = self._extract_headers(environ)
@@ -55,7 +57,7 @@ class SimpleServer(NamedTuple):
         body = environ["wsgi.input"].read(content_length)
 
         return {
-            "method": environ["REQUEST_METHOD"],  # type: ignore[typeddict-item]
+            "method": cast("HTTP_METHOD", environ["REQUEST_METHOD"]),
             "url": environ["PATH_INFO"],
             "headers": headers,
             "params": parse_qs(environ["QUERY_STRING"]),
@@ -91,7 +93,7 @@ class SimpleServer(NamedTuple):
     def make_server(self, host: str = "127.0.0.1", port: int = 3000) -> WSGIServer:
         from wsgiref.simple_server import make_server
 
-        return make_server(host, port, self)  # type: ignore[arg-type]
+        return make_server(host, port, cast("WSGIApplication", self))
 
     def serve_forever(self, host: str = "127.0.0.1", port: int = 3000) -> None:
         with self.make_server(host, port) as httpd:

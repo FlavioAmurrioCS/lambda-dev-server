@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from typing import cast
 
 __HELPER_FILE_PREFIX = "__TEMP_LAMBDA_DEV_SERVER_HELPER_DO_NOT_CHECK_INTO_GIT__"
 
@@ -20,6 +21,7 @@ def _delete_helper_files() -> None:
 def run_uvicorn(*, package: str, module: str, host: str, port: int) -> None:
     import os
     import tempfile
+    from contextlib import suppress
     from textwrap import dedent
 
     import uvicorn
@@ -36,15 +38,24 @@ def run_uvicorn(*, package: str, module: str, host: str, port: int) -> None:
         {wsgi_app} = SimpleServer(simple_lambda_handler.handle)
     """)
 
+    # Windows can't open the file a second time before it's closed.
     with tempfile.NamedTemporaryFile(
-        "w", dir=os.getcwd(), prefix=__HELPER_FILE_PREFIX, suffix=".py"
+        "w",
+        dir=os.getcwd(),
+        prefix=__HELPER_FILE_PREFIX,
+        suffix=".py",
+        delete=False,
+        encoding="utf-8",
     ) as tempf:
         tempf.write(file_content)
-        tempf.flush()
+    try:
         helper_module = os.path.basename(tempf.name).rsplit(".py")[0]
         uvicorn.run(
             f"{helper_module}:{wsgi_app}", reload=True, interface="wsgi", host=host, port=port
         )
+    finally:
+        with suppress(FileNotFoundError):
+            os.remove(tempf.name)
 
 
 def run_wsgi(*, package: str, module: str, host: str, port: int) -> None:
@@ -65,9 +76,13 @@ def main(argv: list[str] | tuple[str, ...] | None = None) -> int:
     import argparse
     import os
     import sys
+    from importlib.metadata import version
 
     parser = argparse.ArgumentParser(
         prog=prog, description="Run a local server to test AWS Lambda functions."
+    )
+    parser.add_argument(
+        "--version", action="version", version=f"%(prog)s {version('lambda-dev-server')}"
     )
     parser.add_argument("handler")
     parser.add_argument(
@@ -84,10 +99,10 @@ def main(argv: list[str] | tuple[str, ...] | None = None) -> int:
         default="./",
     )
     args = parser.parse_args(argv)
-    package, module = args.handler.rsplit(".", 1)
-    port: int = args.port
-    host: str = args.host
-    sys.path.append(os.path.realpath(args.workdir))
+    package, module = cast("str", args.handler).rsplit(".", 1)
+    port = cast("int", args.port)
+    host = cast("str", args.host)
+    sys.path.append(os.path.realpath(cast("str", args.workdir)))
 
     try:
         run_uvicorn(package=package, module=module, host=host, port=port)

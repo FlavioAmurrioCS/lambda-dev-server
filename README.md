@@ -3,44 +3,53 @@
 [![PyPI - Version](https://img.shields.io/pypi/v/lambda-dev-server.svg)](https://pypi.org/project/lambda-dev-server)
 [![PyPI - Python Version](https://img.shields.io/pypi/pyversions/lambda-dev-server.svg)](https://pypi.org/project/lambda-dev-server)
 
------
+A lightweight development server for AWS Lambda. `lambda-dev-server` emulates the
+Lambda environment on your computer. It creates a Lambda event and context for
+each HTTP request and passes them to your handler. Then it sends the parsed
+response back. With hot reloading, you can develop and debug quickly.
 
-A lightweight development server for AWS Lambda, `lambda-dev-server` emulates the Lambda environment locally by creating events and contexts for any app handler. It processes requests, generates Lambda events, and returns parsed responses—ideal for development and debugging, with hot-reloading for rapid iteration. Not intended for production use. This has been tested with lambdas that use `aws-lambda-powertools` as well with lambdas that return in the shape of `{"statusCode": 200, "body": "Hello World"}`.
+Don't use it in production.
 
-## Table of Contents
+It works with handlers that use `aws-lambda-powertools`, and with handlers that
+return a response such as `{"statusCode": 200, "body": "Hello World"}`.
 
-- [lambda-dev-server](#lambda-dev-server)
-  - [Table of Contents](#table-of-contents)
-  - [Installation](#installation)
-  - [Usage](#usage)
-  - [Debugging](#debugging)
-  - [1. Traditional Development Flow (Without `lambda-dev-server`)](#1-traditional-development-flow-without-lambda-dev-server)
-    - [Drawbacks:](#drawbacks)
-  - [2. Invoke/Direct Handler Call Flow (Without `lambda-dev-server`)](#2-invokedirect-handler-call-flow-without-lambda-dev-server)
-    - [Drawbacks:](#drawbacks-1)
-  - [3. Improved Flow with `lambda-dev-server`](#3-improved-flow-with-lambda-dev-server)
-    - [Benefits:](#benefits)
-  - [Conclusion](#conclusion)
-  - [License](#license)
+## Table of contents
+
+- [Installation](#installation)
+- [Usage](#usage)
+- [Debugging](#debugging)
+- [Development without lambda-dev-server](#development-without-lambda-dev-server)
+  - [With a local API](#with-a-local-api)
+  - [With direct handler calls](#with-direct-handler-calls)
+- [Development with lambda-dev-server](#development-with-lambda-dev-server)
+- [License](#license)
 
 ## Installation
-
-To install `lambda-dev-server`, use pip:
 
 ```sh
 pip install lambda-dev-server
 ```
 
+For hot reloading, install `uvicorn` as well:
+
+```sh
+pip install lambda-dev-server uvicorn
+```
+
+It needs Python 3.11 or newer. Version 0.0.8 is the last one that runs on Python
+3.9 and 3.10.
+
 ## Usage
 
-```bash
+```sh
 # Given a Lambda handler named handler in app.py
 lambda-dev-server app.handler
 ```
 
 ## Debugging
 
-You can configure your debugger in Visual Studio Code (VSCode) with the following `launch.json` configuration:
+To use the debugger in Visual Studio Code, add this configuration to
+`launch.json`:
 
 ```json
 {
@@ -57,9 +66,11 @@ You can configure your debugger in Visual Studio Code (VSCode) with the followin
 }
 ```
 
-## 1. Traditional Development Flow (Without `lambda-dev-server`)
+## Development without lambda-dev-server
 
-This diagram illustrates the development flow when using `sam start-api` or manually invoking the Lambda handler. While `sam start-api` allows using tools like Postman or curl.
+### With a local API
+
+This is the flow with `sam start-api`. You can use tools such as Postman or curl.
 
 ```mermaid
 sequenceDiagram
@@ -82,17 +93,18 @@ sequenceDiagram
     Note over User: Can Use Postman or Curl with `sam start-api`
 ```
 
-### Drawbacks:
-- **Manual event preparation**: When calling the Lambda handler directly via `invoke`, users must manually create events.
-- **Requires `sam start-api`**: Using `sam start-api` requires building the application and maintaining a `template.yaml` file.
-- **No hot reloading**: Code changes require restarting the local API, making iteration slower.
-- **No debugger attachment**: Debugging during development is more complex.
+It has these drawbacks:
 
----
+- **Build step:** `sam start-api` requires you to build the app and maintain a
+  `template.yaml` file.
+- **No hot reloading:** you restart the local API after each code change, which
+  makes iteration slower.
+- **No debugger:** debugging during development is more complex.
 
-## 2. Invoke/Direct Handler Call Flow (Without `lambda-dev-server`)
+### With direct handler calls
 
-This flow demonstrates the manual process involved when invoking or calling the Lambda handler directly. Users must manually construct the event before sending it to the Lambda function.
+In this flow you invoke the Lambda handler, or call it directly. You write the
+event by hand before you send it to the function.
 
 ```mermaid
 sequenceDiagram
@@ -111,16 +123,17 @@ sequenceDiagram
     Note over IDE: No Hot Reloading or Debugger Attach in this Flow
 ```
 
-### Drawbacks:
-- **Manual event construction**: The user has to manually create the event, which is error-prone and cumbersome.
-- **No API Gateway**: The flow lacks the built-in API Gateway to handle routing and automatic event creation.
-- **No hot reloading or debugger**: Users cannot easily attach a debugger or take advantage of hot reloading in this flow.
+It has these drawbacks:
 
----
+- **Events by hand:** you write each event yourself, which takes time and leads
+  to mistakes.
+- **No API Gateway:** nothing handles the routing or creates the events for you.
+- **No hot reloading or debugger:** you can't easily attach a debugger or reload
+  your code.
 
-## 3. Improved Flow with `lambda-dev-server`
+## Development with lambda-dev-server
 
-This flow illustrates the seamless experience provided by `lambda-dev-server`. With no build steps, hot reloading, and easy event simulation, development becomes faster and easier.
+`lambda-dev-server` calls your handler through a web server on your computer.
 
 ```mermaid
 sequenceDiagram
@@ -144,23 +157,16 @@ sequenceDiagram
     Note over User: Use Postman or Curl to Call API
 ```
 
-### Benefits:
-- **No build step**: Directly run the Lambda handler through a web server, bypassing the need to build the application.
-- **Hot-reloading**: Changes to the code are reflected immediately, speeding up the development process.
-- **Debugger attachment**: Easily attach a debugger to the running server for troubleshooting.
-- **Automatic event simulation**: The server handles event creation and Lambda context simulation, saving time.
-- **Seamless interaction**: Use tools like Postman or curl to test the handler just like a regular REST API.
+It has these benefits:
 
----
-
-## Conclusion
-
-`lambda-dev-server` significantly improves the AWS Lambda development experience by allowing you to:
-- Avoid the need for build steps and maintaining `template.yaml`.
-- Use Postman or curl just like in regular REST API development.
-- Enjoy hot reloading and easy debugging for rapid iteration.
-
+- **No build step:** it runs the handler directly, so you don't build the app or
+  maintain a `template.yaml` file.
+- **Hot reloading:** the server picks up your code changes right away.
+- **Debugger:** you can attach a debugger to the running server.
+- **Events and context:** the server creates the event and the Lambda context for
+  each request.
+- **Postman and curl:** you can test the handler like any other REST API.
 
 ## License
 
-`lambda-dev-server` is distributed under the terms of the [MIT](https://spdx.org/licenses/MIT.html) license.
+`lambda-dev-server` is distributed under the terms of the [MIT](LICENSE) license.
