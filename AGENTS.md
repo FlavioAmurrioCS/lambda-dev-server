@@ -13,6 +13,8 @@ template. `.copier-answers.yml` records the template version and the answers.
 - `src/lambda_dev_server/__main__.py`: the command line. `main()` is the
   console script and also runs for `python -m lambda_dev_server`. It uses
   uvicorn when it's installed, and `wsgiref` otherwise.
+- `src/lambda_dev_server/_app.py`: loads the handler. uvicorn runs it in its own
+  process and reads the handler name from an environment variable.
 - `src/lambda_dev_server/simple_server.py`: the WSGI app that turns HTTP
   requests into request events.
 - `src/lambda_dev_server/wsgi.py`: turns request events into Lambda events, and

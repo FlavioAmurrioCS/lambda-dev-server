@@ -46,8 +46,8 @@ def _get(port: int, path: str) -> tuple[int, str]:
             connection.close()
 
 
-def _start(cwd: Path, port: int) -> subprocess.Popen[bytes]:
-    command = ["lambda-dev-server", "app.handler", "--port", str(port)]
+def _start(cwd: Path, port: int, *args: str) -> subprocess.Popen[bytes]:
+    command = ["lambda-dev-server", "app.handler", "--port", str(port), *args]
     if sys.platform == "win32":
         flags = subprocess.CREATE_NEW_PROCESS_GROUP
         return subprocess.Popen(command, cwd=cwd, creationflags=flags)  # noqa: S603
@@ -66,21 +66,51 @@ def _stop(process: subprocess.Popen[bytes]) -> None:
         process.kill()
 
 
-def _helper_files(folder: Path) -> list[str]:
-    return [x for x in os.listdir(folder) if x.startswith("__TEMP_LAMBDA")]
-
-
 def test_uvicorn_serves_the_handler(tmp_path: Path) -> None:
     tmp_path.joinpath("app.py").write_text(HANDLER, encoding="utf-8")
     port = _free_port()
     process = _start(tmp_path, port)
     try:
         assert _get(port, "/usuarios") == (200, "hola /usuarios")
+        # Nothing but the handler and its bytecode.
+        assert {x.name for x in tmp_path.iterdir()} <= {"app.py", "__pycache__"}
     finally:
         _stop(process)
-    # Ctrl+C deletes the helper file on Windows too, but Ctrl+Break kills the process first.
-    if sys.platform != "win32":
-        assert _helper_files(tmp_path) == []
+
+
+def test_uvicorn_uses_the_workdir(tmp_path: Path) -> None:
+    project = tmp_path / "proyecto"
+    elsewhere = tmp_path / "otro"
+    project.mkdir()
+    elsewhere.mkdir()
+    app = project / "app.py"
+    app.write_text(HANDLER, encoding="utf-8")
+    port = _free_port()
+    process = _start(elsewhere, port, "--workdir", str(project))
+    try:
+        assert _get(port, "/") == (200, "hola /")
+        if sys.platform == "win32":
+            # uvicorn restarts with Ctrl+C there, which _start turns off with its process group.
+            return
+        deadline = time.monotonic() + 15
+        while _get(port, "/") != (200, "buenos días /"):
+            assert time.monotonic() < deadline, "the server didn't reload"
+            # uvicorn misses a change in its first moments, so save the file until it reloads.
+            app.write_text(HANDLER.replace("hola", "buenos días"), encoding="utf-8")
+            time.sleep(0.5)
+    finally:
+        _stop(process)
+
+
+def test_two_servers_in_one_folder(tmp_path: Path) -> None:
+    tmp_path.joinpath("app.py").write_text(HANDLER, encoding="utf-8")
+    ports = [_free_port(), _free_port()]
+    processes = [_start(tmp_path, port) for port in ports]
+    try:
+        assert [_get(port, "/") for port in ports] == [(200, "hola /")] * 2
+    finally:
+        for process in processes:
+            _stop(process)
 
 
 def test_version(capsys: pytest.CaptureFixture[str]) -> None:
