@@ -1,5 +1,6 @@
 # lambda-dev-server
 
+[![Tests](https://github.com/FlavioAmurrioCS/lambda-dev-server/actions/workflows/main.yaml/badge.svg?branch=main)](https://github.com/FlavioAmurrioCS/lambda-dev-server/actions/workflows/main.yaml?query=branch%3Amain)
 [![PyPI - Version](https://img.shields.io/pypi/v/lambda-dev-server.svg)](https://pypi.org/project/lambda-dev-server)
 [![PyPI - Python Version](https://img.shields.io/pypi/pyversions/lambda-dev-server.svg)](https://pypi.org/project/lambda-dev-server)
 
